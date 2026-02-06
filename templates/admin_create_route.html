@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin - Hazır Rota Ekle</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='create_event.css') }}">
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="sidebar-header">
+        <div>
+            <h2>📍 Admin Rota Yönetimi</h2>
+            <p>Hazır rota ekle veya mevcutları yönet.</p>
+        </div>
+        <a href="{{ url_for('admin.panel') }}" style="color:#333; text-decoration:none; font-size:24px;">&times;</a>
+    </div>
+
+    <div class="sidebar-content">
+        
+        <div class="input-group">
+            <label>Şehir (Otomatik)</label>
+            <input type="text" id="cityInput" readonly placeholder="Haritaya tıklayınca dolar...">
+        </div>
+
+        <div class="input-group">
+            <label>Rota Adı</label>
+            <input type="text" id="routeName" placeholder="Örn: Belgrad Ormanı Klasik">
+        </div>
+
+        <div class="input-row">
+            <div class="input-group">
+                <label>Başlangıç</label>
+                <input type="text" id="startPoint" placeholder="Nokta Adı">
+            </div>
+            <div class="input-group">
+                <label>Bitiş</label>
+                <input type="text" id="endPoint" placeholder="Nokta Adı">
+            </div>
+        </div>
+
+        <div class="km-box" style="margin-top:10px;">
+            📏 Mesafe: <span id="distDisplay">0.0</span> km
+        </div>
+        
+        <div class="input-group">
+            <label>Zorluk (1-5)</label>
+            <input type="number" id="difficultyLevel" min="1" max="5" value="3">
+        </div>
+
+        <div class="action-buttons">
+            <button id="drawBtn" class="btn btn-mode active" onclick="toggleDrag(true)">✏️ Çizim Modu</button>
+            <button id="panBtn" class="btn btn-mode" onclick="toggleDrag(false)">🖐️ Kaydırma</button>
+            <button class="btn btn-clear" onclick="clearMap()">🗑️ Temizle</button>
+        </div>
+
+        <hr style="border:0; border-top:1px solid #eee; margin:15px 0;">
+        
+        <label>📋 Mevcut Hazır Rotalar</label>
+        <div style="max-height: 150px; overflow-y: auto; border:1px solid #eee; border-radius:8px; padding:5px;">
+            {% for rota in mevcut_rotalar %}
+            <div style="padding:8px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+                <span><b>{{ rota[1] }}</b> <br> <span style="color:#777;">{{ rota[2] }} | {{ rota[3] }} km</span></span>
+                <a href="{{ url_for('admin.rota_sil', route_id=rota[0]) }}" onclick="return confirm('Sil?')" style="color:#e74c3c; text-decoration:none; font-weight:bold;">Sil</a>
+            </div>
+            {% else %}
+            <p style="text-align:center; color:#aaa; font-size:12px;">Henüz yok.</p>
+            {% endfor %}
+        </div>
+
+    </div>
+
+    <div class="sidebar-footer">
+        <button class="btn btn-save" onclick="saveRoute()">💾 ROTAYI KAYDET</button>
+    </div>
+</div>
+
+<div id="map"></div>
+
+<script>
+    var map = L.map('map').setView([41.0082, 28.9784], 10);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    var drawnPath = [];
+    var polyline = L.polyline([], {color: '#3498db', weight: 5}).addTo(map);
+    var allMarkers = [];
+    var totalKm = 0;
+    var isDrawing = false;
+    var isDrawMode = true;
+
+    map.dragging.disable(); // Çizim modu varsayılan aktif
+
+    function createEmojiIcon(emoji) {
+        return L.divIcon({ className: 'custom-div-icon', html: `<div style='font-size: 24px;'>${emoji}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+    }
+
+    function toggleDrag(drawEnabled) {
+        isDrawMode = drawEnabled;
+        if(drawEnabled) {
+            map.dragging.disable();
+            document.getElementById('drawBtn').classList.add('active');
+            document.getElementById('panBtn').classList.remove('active');
+        } else {
+            map.dragging.enable();
+            document.getElementById('drawBtn').classList.remove('active');
+            document.getElementById('panBtn').classList.add('active');
+        }
+    }
+
+    // --- FARE OLAYLARI ---
+    map.on('mousedown', function(e) {
+        if(!isDrawMode) return;
+        isDrawing = true;
+        addPoint(e.latlng);
+        if (drawnPath.length === 1) {
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${e.latlng.lat}&lon=${e.latlng.lng}`)
+                .then(r => r.json()).then(d => {
+                    document.getElementById('cityInput').value = d.address.province || d.address.city;
+                });
+            var m = L.marker(e.latlng, {icon: createEmojiIcon('🟢')}).addTo(map).bindPopup("Başlangıç").openPopup();
+            allMarkers.push(m);
+        }
+    });
+
+    map.on('mousemove', function(e) { if(isDrawing && isDrawMode) addPoint(e.latlng); });
+
+    map.on('mouseup', function() {
+        if (isDrawing) {
+            isDrawing = false;
+            if (drawnPath.length > 1) {
+                var lastPoint = drawnPath[drawnPath.length-1];
+                var m = L.marker(lastPoint, {icon: createEmojiIcon('🏁')}).addTo(map).bindPopup("Bitiş");
+                allMarkers.push(m);
+            }
+        }
+    });
+
+    function addPoint(latlng) {
+        drawnPath.push(latlng); polyline.setLatLngs(drawnPath);
+        var meters = 0;
+        for(let i=0; i<drawnPath.length-1; i++) meters += drawnPath[i].distanceTo(drawnPath[i+1]);
+        totalKm = (meters/1000).toFixed(2);
+        document.getElementById('distDisplay').innerText = totalKm;
+    }
+
+    function clearMap() {
+        if(!confirm("Temizle?")) return;
+        drawnPath = []; polyline.setLatLngs([]);
+        for(var i=0; i<allMarkers.length; i++) map.removeLayer(allMarkers[i]);
+        allMarkers = []; totalKm = 0;
+        document.getElementById('distDisplay').innerText = "0.0";
+        document.getElementById('cityInput').value = "";
+    }
+
+    function saveRoute() {
+        var data = {
+            route_name: document.getElementById('routeName').value,
+            city: document.getElementById('cityInput').value,
+            start: document.getElementById('startPoint').value,
+            end: document.getElementById('endPoint').value,
+            difficulty: document.getElementById('difficultyLevel').value,
+            distance: totalKm,
+            map_data: JSON.stringify(drawnPath)
+        };
+
+        fetch('/admin/rota-kaydet-api', {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
+        }).then(r => r.json()).then(resp => {
+            if(resp.status === 'success') { alert("Rota Eklendi!"); window.location.reload(); }
+            else { alert("Hata: " + resp.message); }
+        });
+    }
+</script>
+</body>
+</html>

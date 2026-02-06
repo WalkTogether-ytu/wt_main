@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WalkTogether - Harekete Geç!</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link rel="stylesheet" href="/static/landing.css">
+</head>
+<body>
+
+    <nav>
+        <div class="logo">🏃‍♂️ WalkTogether</div>
+        <button class="btn-login-nav" onclick="openModal('loginModal')">Giriş Yap</button>
+    </nav>
+    
+    <div class="alert-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert {{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <header class="hero-section">
+        <div class="hero-container">
+            <div class="hero-content">
+                <span class="brand-badge">#BirlikteYürü</span>
+                <h1 class="hero-title">Adımlarını Maceraya Dönüştür!</h1>
+                <p class="hero-subtitle">Yeni rotalar keşfet, yürüyüş arkadaşları bul ve hedeflerine ulaşırken ödüller kazan. Asla yalnız yürüme.</p>
+                <button class="btn-cta" onclick="openModal('registerModal')">Harekete Geç 🚀</button>
+            </div>
+
+            <div class="hero-image-container">
+                <img src="/static/uploads/giris/giris1.png" class="hero-slide" alt="Yürüyüş 1">
+
+                <img src="/static/uploads/giris/giris2.png" class="hero-slide" alt="Yürüyüş 2">
+
+                <img src="/static/uploads/giris/giris3.png" class="hero-slide" alt="Yürüyüş 3">
+                
+                <img src="/static/uploads/giris/giris4.png" class="hero-slide" alt="Yürüyüş 4">
+            </div>
+        </div>
+    </header>
+
+    <section class="features-section">
+        <h2 class="section-title">Neden WalkTogether?</h2>
+        <p class="section-subtitle">Sadece yürümekle kalma, deneyimini bir üst seviyeye taşıyan özelliklerle tanış.</p>
+        
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon icon-blue"><i class="fas fa-map-marked-alt"></i></div>
+                <h3>Rotaları Keşfet</h3>
+                <p>Şehrindeki en popüler yürüyüş ve koşu parkurlarını bul. İster hazır rotaları kullan, ister haritada kendi rotanı çiz.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon icon-green"><i class="fas fa-user-friends"></i></div>
+                <h3>Sosyalleş & Paylaş</h3>
+                <p>Tek başına yürümekten sıkıldın mı? Etkinlik oluştur, arkadaşlarını davet et veya şehrindeki gruplara katıl.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon icon-purple"><i class="fas fa-trophy"></i></div>
+                <h3>Oyunlaştır & Kazan</h3>
+                <p>Attığın her adım sana puan olarak döner. Liderlik tablosunda yüksel, rozetlerin kilidini aç ve şampiyon ol.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="gamification-banner">
+        <div class="promo-content">
+            <h2>Kendi Rekorunu Kır! 🥇</h2>
+            <p>Sporu eğlenceye dönüştürüyoruz. Başarılarını sanal rozetlerle taçlandır ve profilinde sergile. Hedefini seç ve yürümeye başla!</p>
+        </div>
+        <div class="badge-showcase">
+            <img src="https://cdn-icons-png.flaticon.com/512/2983/2983936.png" alt="Altın Madalya">
+            <img src="https://cdn-icons-png.flaticon.com/512/5419/5419779.png" alt="Elmas Rozet">
+            <img src="https://cdn-icons-png.flaticon.com/512/625/625393.png" alt="Kupa">
+        </div>
+    </section>
+
+    <footer class="footer">
+        <p>© 2025 WalkTogether. Sağlıklı adımlar, mutlu yarınlar.</p>
+    </footer>
+
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('loginModal')">&times;</span>
+            <h2>Tekrar Hoşgeldin! 👋</h2>
+            <form action="/giris" method="POST">
+                <div class="input-group">
+                    <i class="fas fa-user input-icon"></i>
+                    <input type="text" name="username" placeholder="Kullanıcı Adı" class="auth-input" required>
+                </div>
+                <div class="input-group">
+                    <i class="fas fa-lock input-icon"></i>
+                    <input type="password" name="password" placeholder="Şifre" class="auth-input" required>
+                </div>
+                <button type="submit" class="btn-submit">Giriş Yap</button>
+            </form>
+            <p style="margin-top:15px; font-size:13px;">
+                Hesabın yok mu? <a href="#" onclick="switchModal('loginModal', 'registerModal')" style="color:#4facfe; font-weight:bold;">Kayıt Ol</a>
+            </p>
+        </div>
+    </div>
+
+    <div id="registerModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('registerModal')">&times;</span>
+            <h2>Aramıza Katıl 🚀</h2>
+            <form action="/kayit" method="POST">
+                <div class="input-group">
+                    <i class="fas fa-user input-icon"></i>
+                    <input type="text" name="username" placeholder="Kullanıcı Adı" class="auth-input" required>
+                </div>
+                <div class="input-group">
+                    <i class="fas fa-envelope input-icon"></i>
+                    <input type="email" name="email" placeholder="E-posta Adresi" class="auth-input" required>
+                </div>
+                <div class="input-group">
+                    <i class="fas fa-lock input-icon"></i>
+                    <input type="password" name="password" placeholder="Şifre" class="auth-input" required>
+                </div>
+                <div class="input-group">
+                    <i class="fas fa-map-marker-alt input-icon"></i>
+                    <select name="city" class="auth-input select-input" required>
+                        <option value="" disabled selected>Şehrini Seç...</option>
+                        <option value="İstanbul">İstanbul</option>
+                        <option value="Ankara">Ankara</option>
+                        <option value="İzmir">İzmir</option>
+                        <option value="Antalya">Antalya</option>
+                        <option value="Bursa">Bursa</option>
+                        <option value="Adana">Adana</option>
+                        <option value="Eskişehir">Eskişehir</option>
+                        <option value="Trabzon">Trabzon</option>
+                        <option value="Konya">Konya</option>
+                        <option value="Gaziantep">Gaziantep</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-submit">Ücretsiz Kayıt Ol</button>
+            </form>
+            <p style="margin-top:15px; font-size:13px;">
+                Zaten üye misin? <a href="#" onclick="switchModal('registerModal', 'loginModal')" style="color:#4facfe; font-weight:bold;">Giriş Yap</a>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Modal Açma/Kapama
+        function openModal(id) {
+            document.getElementById(id).style.display = 'flex';
+        }
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+        function switchModal(closeId, openId) {
+            closeModal(closeId);
+            openModal(openId);
+        }
+        // Dışarı tıklayınca kapat
+        window.onclick = function(e) {
+            if(e.target.className === 'modal') e.target.style.display = "none";
+        }
+        // Alert mesajlarını 3sn sonra gizle
+        setTimeout(function() {
+            var alerts = document.querySelectorAll('.alert');
+            alerts.forEach(a => a.style.display = 'none');
+        }, 3000);
+    </script>
+
+</body>
+</html>

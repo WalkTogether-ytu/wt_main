@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Paneli</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+    <style>
+        /* Admin Paneline Özel Ekler */
+        .admin-container { max-width: 1200px; margin: 0 auto; }
+        
+        .admin-grid { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 25px; 
+        }
+        
+        .admin-card {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .card-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px; border-bottom: 2px solid #f4f4f9; padding-bottom: 10px;
+        }
+        .card-title { font-size: 18px; font-weight: 700; color: #2c3e50; margin: 0; }
+        
+        /* Form Elemanları */
+        input, textarea { width: 100%; padding: 12px; border: 2px solid #eee; border-radius: 8px; margin-bottom: 10px; font-family: inherit; }
+        input:focus, textarea:focus { border-color: #3498db; outline: none; }
+        
+        /* Tablo */
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { text-align: left; color: #888; font-weight: 600; padding-bottom: 10px; }
+        td { padding: 10px 0; border-bottom: 1px solid #eee; }
+        
+        .badge-preview { width: 40px; height: 40px; object-fit: contain; background: #f9f9f9; border-radius: 8px; padding: 5px; }
+        
+        /* Tam Genişlik Kart */
+        .full-width { grid-column: 1 / -1; }
+    </style>
+</head>
+<body>
+
+<div class="admin-container">
+    <div class="header" style="margin-bottom: 30px;">
+        <div>
+            <h1 style="margin:0; font-size: 24px;">👑 Yönetici Paneli</h1>
+            <p style="margin:5px 0 0; color:#777; font-size:14px;">Sistem kontrol merkezi</p>
+        </div>
+        <a href="{{ url_for('main.index') }}" class="btn btn-white">Siteye Dön ➜</a>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            {% for message in messages %} <div class="alert-box" style="background:#d4edda; border-left-color:#28a745; color:#155724;">{{ message }}</div> {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="admin-grid">
+        
+        <div class="admin-card">
+            <div class="card-header">
+                <h3 class="card-title">📍 Hazır Rotalar</h3>
+            </div>
+            <div style="text-align: center; padding: 20px 0;">
+                <p style="color:#666; margin-bottom: 20px;">Şehirlere özel hazır rotalar ekleyin ve düzenleyin.</p>
+                <a href="{{ url_for('admin.hazir_rota_ciz') }}" class="btn-create" style="background: #3498db; box-shadow: 0 4px 10px rgba(52, 152, 219, 0.3);">
+                    🗺️ Haritayı Aç ve Rota Çiz
+                </a>
+            </div>
+        </div>
+
+        <div class="admin-card">
+            <div class="card-header">
+                <h3 class="card-title">🏅 Yeni Rozet Tanımla</h3>
+            </div>
+            <form action="{{ url_for('admin.rozet_ekle') }}" method="POST" enctype="multipart/form-data">
+                <input type="text" name="name" placeholder="Rozet Adı (Örn: Maratoncu)" required>
+                <input type="text" name="description" placeholder="Açıklama (Örn: 50.000 adım)" required>
+                <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
+                    <label style="font-size:12px; font-weight:bold;">Görsel:</label>
+                    <input type="file" name="image" accept="image/*" required style="padding:5px;">
+                </div>
+                <input type="number" name="required_steps" placeholder="Hedef Adım Sayısı" required>
+                <button type="submit" class="btn-create" style="padding: 12px; font-size: 16px;">Kaydet</button>
+            </form>
+        </div>
+
+        <div class="admin-card full-width">
+            <div class="card-header">
+                <h3 class="card-title">📋 Tanımlı Rozetler</h3>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Görsel</th>
+                        <th>Rozet Adı</th>
+                        <th>Açıklama</th>
+                        <th>Hedef Adım</th>
+                        <th>İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in rozetler %}
+                    <tr>
+                        <td><img src="{{ url_for('static', filename=r[3]) }}" class="badge-preview"></td>
+                        <td><b>{{ r[1] }}</b></td>
+                        <td style="color:#666;">{{ r[2] }}</td>
+                        <td><span class="stat-box">{{ r[4] }} Adım</span></td>
+                        <td>
+                            <button onclick="openEditModal('{{ r[0] }}', '{{ r[1] }}', '{{ r[2] }}', '{{ r[4] }}')" class="btn btn-blue" style="padding:5px 10px;">Düzenle</button>
+                            <a href="{{ url_for('admin.rozet_sil', badge_id=r[0]) }}" onclick="return confirm('Silmek istediğine emin misin?')" class="btn btn-red" style="padding:5px 10px;">Sil</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" style="text-align:center; padding:20px; color:#aaa;">Henüz rozet eklenmemiş.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="document.getElementById('editModal').style.display='none'" style="float:right; cursor:pointer; font-size:24px;">&times;</span>
+        <h3 style="margin-top:0;">Rozet Güncelle</h3>
+        <form action="{{ url_for('admin.rozet_guncelle') }}" method="POST">
+            <input type="hidden" name="badge_id" id="edit_id">
+            <label>Adı:</label> <input type="text" name="name" id="edit_name" required>
+            <label>Açıklama:</label> <input type="text" name="description" id="edit_desc" required>
+            <label>Hedef Adım:</label> <input type="number" name="required_steps" id="edit_steps" required>
+            <button type="submit" class="btn-create" style="margin-top:15px; padding:12px;">Güncelle</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openEditModal(id, name, desc, steps) {
+        document.getElementById('editModal').style.display = 'block';
+        document.getElementById('edit_id').value = id;
+        document.getElementById('edit_name').value = name;
+        document.getElementById('edit_desc').value = desc;
+        document.getElementById('edit_steps').value = steps;
+    }
+    window.onclick = function(event) { if (event.target.className === 'modal') document.getElementById('editModal').style.display = "none"; }
+</script>
+
+</body>
+</html>

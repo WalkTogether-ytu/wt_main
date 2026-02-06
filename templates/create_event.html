@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Etkinlik Oluştur</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='create_event.css') }}">
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <div>
+                <h2>📅 Etkinlik Planla</h2>
+                <p>Rotanı çiz, detayları gir ve paylaş.</p>
+            </div>
+            <a href="/" style="color:#333; text-decoration:none; font-size:20px;">&times;</a>
+        </div>
+
+        <div class="sidebar-content">
+            
+            <div class="input-group">
+                <label>📍 Şehir (Otomatik)</label>
+                <input type="text" id="cityInput" readonly placeholder="Haritaya tıklayınca dolar...">
+            </div>
+
+            <div class="input-row">
+                <div class="input-group">
+                    <label>⏰ Tarih</label>
+                    <input type="datetime-local" id="eventDate">
+                </div>
+                <div class="input-group">
+                    <label>👥 Kota</label>
+                    <input type="number" id="quota" value="20" min="1">
+                </div>
+            </div>
+
+            <hr style="border:0; border-top:1px solid #eee; margin: 10px 0;">
+
+            <label>Rota Tercihi</label>
+            <div class="selection-grid">
+                <div class="radio-card">
+                    <input type="radio" name="routeType" value="ready" checked onclick="toggleRouteMode('ready')">
+                    <div class="card-label">
+                        <i class="fas fa-map-marked-alt"></i>
+                        <span>Hazır Rota<br>(Harita kaydırma modu)</span>
+                    </div>
+                </div>
+                <div class="radio-card">
+                    <input type="radio" name="routeType" value="custom" onclick="toggleRouteMode('custom')">
+                    <div class="card-label">
+                        <i class="fas fa-pen-nib"></i>
+                        <span>Kendim Çizeceğim</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="readyRouteDiv" class="section-box">
+                <label>Mevcut Rotalar</label>
+                <select id="readyRoutes" onchange="loadReadyRoute(this.value)">
+                    <option value="">Seçiniz...</option>
+                    {% for r in hazir_rotalar %}
+                        <option value="{{ r[0] }}">{{ r[1] }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div id="customRouteDiv" class="section-box hidden">
+                <div class="km-box">
+                    <i class="fas fa-ruler-combined"></i> <span id="distDisplay">0.0</span> km
+                </div>
+                
+                <div class="input-group">
+                    <input type="text" id="customRouteName" placeholder="Rota Adı Giriniz">
+                </div>
+                <div class="input-row">
+                    <input type="text" id="startPoint" placeholder="Başlangıç">
+                    <input type="text" id="endPoint" placeholder="Bitiş">
+                </div>
+                
+                <div class="input-group" style="margin-top:5px;">
+                    <label>Zorluk</label>
+                    <input type="number" id="customDifficulty" min="1" max="5" value="3">
+                </div>
+
+                <div class="action-buttons">
+                    <button id="btnDrawMode" class="btn btn-mode active" onclick="setMode('draw')">
+                        <i class="fas fa-pencil-alt"></i> Çiz (Basılı Tut)
+                    </button>
+                    <button id="btnWaypointMode" class="btn btn-mode" onclick="setMode('waypoint')" disabled>
+                        <i class="fas fa-map-pin"></i> Durak Ekle
+                    </button>
+                    <button class="btn btn-clear" onclick="clearMap()">
+                        <i class="fas fa-trash"></i> Temizle
+                    </button>
+                </div>
+                <ul id="waypointList"></ul>
+            </div>
+
+        </div>
+
+        <div class="sidebar-footer">
+            <button class="btn btn-save" onclick="saveEvent()">KAYDET VE OLUŞTUR <i class="fas fa-check-circle"></i></button>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <script>
+        var map = L.map('map').setView([41.0082, 28.9784], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+        var drawnPath = [];
+        var polyline = L.polyline([], {color: '#e74c3c', weight: 5, smoothFactor: 1}).addTo(map);
+        var waypoints = [];
+        var allMarkers = [];
+        var currentMode = 'draw'; 
+        var isDrawing = false;
+        var totalDistanceKm = 0;
+        var isPromptOpen = false;
+        var lastFlagMarker = null; // Son konulan bayrağı takip etmek için
+
+        function createEmojiIcon(emoji) {
+            return L.divIcon({ className: 'custom-div-icon', html: `<div style='font-size: 24px;'>${emoji}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+        }
+
+        function loadReadyRoute(routeId) {
+            if (!routeId) return;
+            clearMap(false);
+            fetch('/api/get-route-details/' + routeId).then(res => res.json()).then(data => {
+                if(data.status === 'success') {
+                    var coords = JSON.parse(data.map_data);
+                    var pathLine = L.polyline(coords, {color: '#3498db', weight: 5}).addTo(map);
+                    allMarkers.push(pathLine);
+                    map.fitBounds(pathLine.getBounds());
+                    
+                    var startM = L.marker(coords[0], {icon: createEmojiIcon('🟢')}).addTo(map).bindPopup("Başlangıç: " + data.start).openPopup();
+                    var endM = L.marker(coords[coords.length-1], {icon: createEmojiIcon('🏁')}).addTo(map).bindPopup("Bitiş: " + data.end);
+                    allMarkers.push(startM); allMarkers.push(endM);
+
+                    data.waypoints.forEach(wp => { 
+                        var m = L.marker([wp.lat, wp.lng]).addTo(map).bindPopup("Durak: " + wp.name);
+                        allMarkers.push(m);
+                    });
+                    detectCity(coords[0].lat, coords[0].lng);
+                }
+            });
+        }
+
+        function clearMap(askConfirm = true) {
+            if(askConfirm && !confirm("Çizimi silmek istediğine emin misin?")) return;
+            drawnPath = []; polyline.setLatLngs([]);
+            for(var i=0; i<allMarkers.length; i++) map.removeLayer(allMarkers[i]);
+            allMarkers = []; waypoints = []; totalDistanceKm = 0; lastFlagMarker = null;
+            document.getElementById('distDisplay').innerText = "0.0";
+            document.getElementById('cityInput').value = "";
+            document.getElementById('waypointList').innerHTML = "";
+            setMode('draw');
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.btn-mode').forEach(b => b.classList.remove('active'));
+            if (mode === 'draw') {
+                document.getElementById('btnDrawMode').classList.add('active');
+                map.dragging.disable();
+            } else {
+                document.getElementById('btnWaypointMode').classList.add('active');
+                map.dragging.enable();
+            }
+        }
+
+        // --- FARE OLAYLARI (SÜRÜKLE-ÇİZ) ---
+        
+        map.on('mousedown', function(e) {
+            if (document.querySelector('input[name="routeType"]:checked').value !== 'custom') return;
+            
+            if (currentMode === 'draw') {
+                isDrawing = true;
+                
+                // YENİ: Çizime tekrar başlarsa, eski bitiş bayrağını sil!
+                if (lastFlagMarker) {
+                    map.removeLayer(lastFlagMarker);
+                    // Array'den de çıkaralım ki temizle deyince hata vermesin
+                    var index = allMarkers.indexOf(lastFlagMarker);
+                    if (index > -1) { allMarkers.splice(index, 1); }
+                    lastFlagMarker = null;
+                }
+
+                drawnPath.push(e.latlng);
+                polyline.setLatLngs(drawnPath);
+                
+                // İlk nokta -> Başlangıç İkonu
+                if (drawnPath.length === 1) {
+                    detectCity(e.latlng.lat, e.latlng.lng);
+                    var m = L.marker(e.latlng, {icon: createEmojiIcon('🟢')}).addTo(map).bindPopup("Başlangıç").openPopup();
+                    allMarkers.push(m);
+                }
+            }
+        });
+
+        map.on('mousemove', function(e) {
+            if (isDrawing && currentMode === 'draw') {
+                drawnPath.push(e.latlng);
+                polyline.setLatLngs(drawnPath);
+                updateDistance();
+            }
+        });
+
+        map.on('mouseup', function() {
+            if (isDrawing) {
+                isDrawing = false;
+                if (drawnPath.length > 1) {
+                    document.getElementById('btnWaypointMode').disabled = false;
+                    
+                    // YENİ: Bitiş İkonunu koy ve değişkene ata
+                    var lastPoint = drawnPath[drawnPath.length-1];
+                    lastFlagMarker = L.marker(lastPoint, {icon: createEmojiIcon('🏁')}).addTo(map).bindPopup("Bitiş");
+                    allMarkers.push(lastFlagMarker);
+                }
+            }
+        });
+
+        map.on('click', function(e) {
+            if (currentMode === 'waypoint' && !isPromptOpen) {
+                var snapped = getClosestPointOnLines(e.latlng, drawnPath);
+                isPromptOpen = true;
+                setTimeout(function() {
+                    var name = prompt("Durak Adı:");
+                    isPromptOpen = false;
+                    if(name) {
+                        var m = L.marker(snapped).addTo(map).bindPopup(name).openPopup();
+                        allMarkers.push(m);
+                        waypoints.push({name: name, lat: snapped.lat, lng: snapped.lng, order: waypoints.length + 1});
+                        document.getElementById('waypointList').innerHTML += `<li>📍 ${name}</li>`;
+                    }
+                }, 50);
+            }
+        });
+
+        function updateDistance() {
+            var totalMeters = 0;
+            for(let i=0; i<drawnPath.length-1; i++) totalMeters += drawnPath[i].distanceTo(drawnPath[i+1]);
+            totalDistanceKm = (totalMeters / 1000).toFixed(2);
+            document.getElementById('distDisplay').innerText = totalDistanceKm;
+        }
+
+        function detectCity(lat, lng) {
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+                .then(res => res.json()).then(data => {
+                    document.getElementById('cityInput').value = data.address.province || data.address.city || data.address.state;
+                });
+        }
+
+        function getClosestPointOnLines(p, lines) {
+            var minDist = Infinity, closest = null;
+            for (var i = 0; i < lines.length - 1; i++) {
+                var a = map.latLngToLayerPoint(lines[i]);
+                var b = map.latLngToLayerPoint(lines[i+1]);
+                var p_layer = map.latLngToLayerPoint(p);
+                var dist = L.LineUtil.pointToSegmentDistance(p_layer, a, b);
+                if (dist < minDist) { minDist = dist; closest = L.LineUtil.closestPointOnSegment(p_layer, a, b); }
+            }
+            return closest ? map.layerPointToLatLng(closest) : p;
+        }
+
+        function toggleRouteMode(mode) {
+        // 1. Kutuların görünürlüğünü ayarla
+        document.getElementById('readyRouteDiv').classList.toggle('hidden', mode !== 'ready');
+        document.getElementById('customRouteDiv').classList.toggle('hidden', mode !== 'custom');
+        
+        // 2. ÖNEMLİ EKLEME: Mod değişince haritayı SESSİZCE temizle
+        // (false parametresi gönderiyoruz ki 'Emin misin?' diye sormasın)
+        clearMap(false); 
+
+        // 3. Harita modunu ayarla
+        if (mode === 'custom') { 
+            setMode('draw'); 
+        } else { 
+            map.dragging.enable(); // Hazır rota modunda harita kaydırılabilsin ama çizim kapansın
+        }
+    }
+
+        function saveEvent() {
+            var data = {
+                city: document.getElementById('cityInput').value,
+                date: document.getElementById('eventDate').value,
+                quota: document.getElementById('quota').value,
+                type: document.querySelector('input[name="routeType"]:checked').value
+            };
+
+            if (data.type === 'custom') {
+                data.route_name = document.getElementById('customRouteName').value;
+                data.start = document.getElementById('startPoint').value;
+                data.end = document.getElementById('endPoint').value;
+                data.difficulty = document.getElementById('customDifficulty').value;
+                data.distance = totalDistanceKm;
+                data.map_data = JSON.stringify(drawnPath);
+                data.waypoints = JSON.stringify(waypoints);
+            } else {
+                data.route_id = document.getElementById('readyRoutes').value;
+            }
+
+            fetch('/etkinlik-kaydet', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
+            }).then(res => res.json()).then(resp => {
+                if(resp.status === 'success') { alert("Oluşturuldu!"); window.location.href = "/"; }
+                else { alert("Hata: " + resp.message); }
+            });
+        }
+    </script>
+</body>
+</html>

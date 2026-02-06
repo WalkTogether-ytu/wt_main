@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ana Sayfam | WalkTogether</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+
+    <div class="dashboard-hero">
+        <div class="hero-top-row">
+            <a href="{{ url_for('main.index') }}" class="brand-logo">
+                🏃‍♂️ WalkTogether
+            </a>
+            <div class="hero-actions">
+                {% if session['role'] == 'admin' %}
+                    <a href="{{ url_for('admin.panel') }}" class="btn-glass">👑 Admin</a>
+                {% endif %}
+                <a href="{{ url_for('auth.cikis') }}" class="btn-glass btn-glass-danger">Çıkış</a>
+            </div>
+        </div>
+    
+        <div class="hero-center-content">
+            <div class="greeting-text">
+                <p class="sub-text">Tekrar hoş geldin,</p>
+                <h1>{{ u[0] }} 👋</h1>
+                <p class="motivation-quote">"Bugün kendi rekorunu kırmak için harika bir gün!"</p>
+            </div>
+            
+            <div class="hero-stat-highlight">
+                <span class="highlight-label">TOPLAM PUAN</span>
+                <span class="highlight-value">{{ u[3] }}</span>
+            </div>
+        </div>
+    </div>
+
+<div class="dashboard-main-grid">
+
+    <div class="left-panel">
+        
+        <div class="stats-row">
+            <div class="stat-modern-card">
+                <div class="stat-icon-bg icon-blue">👣</div>
+                <div class="stat-info">
+                    <span class="stat-num">{{ u[4] }}</span>
+                    <span class="stat-name">Atılan Adım</span>
+                </div>
+            </div>
+            
+            <div class="stat-modern-card">
+                <div class="stat-icon-bg icon-purple">🏙️</div>
+                <div class="stat-info">
+                    <span class="stat-num">{{ u[2] }}</span>
+                    <span class="stat-name">Bölge</span>
+                </div>
+            </div>
+
+            <div class="stat-modern-card">
+                <div class="stat-icon-bg icon-orange">📅</div>
+                <div class="stat-info">
+                    <span class="stat-num-small">{{ u[5].strftime('%d.%m.%Y') }}</span>
+                    <span class="stat-name">Kayıt Tarihi</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="badge-showcase-panel">
+            <h3 class="panel-title">🏆 Rozet Koleksiyonum</h3>
+            <div class="badge-scroller">
+                {% for rozet in rozetler %}
+                <div class="badge-unit"
+                     onclick="showBadgeInfo(this)"
+                     data-name="{{ rozet[0] }}"
+                     data-desc="{{ rozet[1] }}"
+                     data-img="{{ url_for('static', filename=rozet[2]) }}">
+                    <img src="{{ url_for('static', filename=rozet[2]) }}" alt="Rozet">
+                    <span class="badge-tooltip">{{ rozet[0] }}</span>
+                </div>
+                {% else %}
+                <div class="empty-state-text">Henüz hiç rozet kazanmadın. Koşmaya başla! 🏃‍♂️</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="right-panel social-hub-card">
+        <h3 class="panel-title">👥 Sosyal Merkez</h3>
+        
+        {% if istekler or etkinlik_davetleri %}
+        <div class="notification-area">
+            
+            {% if istekler %}
+            <p class="notif-header">🔔 Arkadaş İstekleri</p>
+            {% for ist in istekler %}
+            <div class="notif-card">
+                <span class="notif-text"><b>{{ ist[1] }}</b> seni ekledi.</span>
+                <div class="notif-actions-row">
+                    <button onclick="respondFriend({{ ist[0] }}, 'accept')" class="btn-action-small btn-ok">Onayla</button>
+                    <button onclick="respondFriend({{ ist[0] }}, 'reject')" class="btn-action-small btn-no">Red</button>
+                </div>
+            </div>
+            {% endfor %}
+            {% endif %}
+
+            {% if etkinlik_davetleri %}
+            <p class="notif-header">📩 Etkinlik Davetleri</p>
+            {% for d in etkinlik_davetleri %}
+            <div class="notif-card">
+                <span class="notif-text"><b>{{ d[1] }}</b> seni bir etkinliğe çağırdı.</span>
+                <div class="notif-actions-row">
+                    <button onclick="respondEventInvite({{ d[0] }}, 'accept')" class="btn-action-small btn-ok">Katıl</button>
+                    <button onclick="respondEventInvite({{ d[0] }}, 'reject')" class="btn-action-small btn-no">Red</button>
+                </div>
+            </div>
+            {% endfor %}
+            {% endif %}
+
+        </div>
+        <hr class="separator-light">
+        {% endif %}
+
+        <div class="add-friend-wrapper">
+            <input type="text" id="friendSearch" placeholder="Arkadaş ara..." class="input-clean">
+            <button onclick="addFriend()" class="btn-add-friend">+</button>
+        </div>
+
+        <div class="friend-list-modern">
+            <p class="list-title">Arkadaşlarım</p>
+            <div class="friend-scroll-area">
+                {% for ark in arkadaslar %}
+                <div class="friend-row">
+                    <div class="friend-avatar">{{ ark[1][0] | upper }}</div>
+                    <div class="friend-details">
+                        <span class="f-name">{{ ark[1] }}</span>
+                        <span class="f-points">{{ ark[2] }} Puan</span>
+                    </div>
+                </div>
+                {% else %}
+                <p class="empty-state-text">Listen boş.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+</div> 
+
+<div class="separator-line"></div>
+
+<div class="leaderboard-section" style="background:white; padding:20px; border-radius:12px; margin-bottom:20px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+        <div>
+            <h3 style="margin:0; color:#f1c40f;">🏆 Liderlik Tablosu</h3>
+            <small style="color:#777;">Şu an görüntülenen şehir: <b>{{ secilen_sehir }}</b></small>
+        </div>
+        
+        <form action="{{ url_for('main.index') }}" method="GET">
+            <select name="city" onchange="this.form.submit()" style="padding:8px; border-radius:5px; border:1px solid #ddd;">
+                {% for s in sehirler_liderlik %}
+                    <option value="{{ s }}" {% if secilen_sehir == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+
+    <table style="width:100%; border-collapse: collapse; font-size:14px;">
+        <tr style="background:#f8f9fa; color:#666;">
+            <th style="padding:10px; text-align:left;">Sıra</th>
+            <th style="padding:10px; text-align:left;">Kullanıcı</th>
+            <th style="padding:10px; text-align:right;">Adım</th>
+            <th style="padding:10px; text-align:center;">Rütbe</th>
+        </tr>
+        {% for l in liderler %}
+        <tr style="border-bottom:1px solid #f9f9f9;">
+            <td style="padding:10px; font-weight:bold;">
+                {% if l[0] == 1 %}🥇{% elif l[0] == 2 %}🥈{% elif l[0] == 3 %}🥉{% else %}#{{ l[0] }}{% endif %}
+            </td>
+            <td>
+                {{ l[1] }} 
+                {% if l[1] == u[0] %}<span style="background:#2c3e50; color:white; padding:2px 6px; border-radius:10px; font-size:10px;">BEN</span>{% endif %}
+            </td>
+            <td style="padding:10px; text-align:right; font-family:monospace; font-weight:bold; color:#2980b9;">{{ l[2] }}</td>
+            <td style="padding:10px; text-align:center;">
+                <span class="badge-level" style="position:static; background:#eee; padding:3px 8px; border-radius:10px; font-size:11px;">{{ l[3] }}</span>
+            </td>
+        </tr>
+        {% else %}
+            <tr><td colspan="4" style="text-align:center; padding:20px; color:#aaa;">Bu şehirde henüz veri yok.</td></tr>
+        {% endfor %}
+    </table>
+</div>
+
+<div class="separator-line"></div>
+
+{% if yonettigim %}
+<div class="active-event-card">
+    <h2 class="active-event-title">{{ yonettigim[4] }}</h2>
+    <p class="event-organizer-note">🚀 YÖNETTİĞİN AKTİF ETKİNLİK</p>
+
+    <div class="active-event-grid">
+        <div class="active-col-details">
+            <h4 class="col-title">Detaylar & Erişim</h4>
+            <div class="details detail-dark-bg">
+                📍 {{ yonettigim[5] }} ➝ 🏁 {{ yonettigim[6] }} <br>
+                📅 {{ yonettigim[1] }} | 📏 {{ yonettigim[8] }} km | ⭐ {{ yonettigim[7] }}/5 <br>
+                👥 Kota: {{ yonettigim[2] }} Kişi
+            </div>
+            <div class="qr-code-box-large">
+                <span class="qr-label">Katılım Kodu</span>
+                <span class="qr-code-value">{{ yonettigim[3] }}</span>
+            </div>
+        </div>
+        <div class="active-col-map">
+            <h4 class="col-title">Aktif Rota</h4>
+            <div id="map-{{ yonettigim[0] }}" class="active-map" data-map='{{ yonettigim[9] }}'></div>
+        </div>
+        <div class="active-col-actions">
+            <h4 class="col-title">Katılımcı Listesi</h4>
+            <ul id="participantListPreview" class="participant-preview-list">Yükleniyor...</ul>
+            <button onclick="openDetailModal('{{ yonettigim[0] }}', 'Davetci', '{{ yonettigim[3] }}')" class="btn btn-white btn-full-width btn-invite">🤝 Arkadaş Davet Et</button>
+        </div>
+    </div>
+    <div class="active-event-footer-actions">
+        <a href="{{ url_for('events.etkinlik_sil', event_id=yonettigim[0]) }}" class="btn btn-red btn-footer" onclick="return confirm('Etkinliği silmek istediğine emin misin?')">🗑️ İptal Et</a>
+        <a href="{{ url_for('events.etkinlik_bitir', event_id=yonettigim[0]) }}" class="btn btn-dark btn-footer" onclick="return confirm('Bitirip puanları dağıtmak istiyor musun?')">🏁 Bitir & Puanla</a>
+    </div>
+</div>
+{% else %}
+<div class="create-event-hero">
+    <img src="{{ url_for('static', filename='uploads/map.gif') }}" alt="Arka Plan" class="hero-gif-bg">
+
+    <div class="hero-content">
+        <h2>Kendi Rotanı Çiz! 🗺️</h2>
+        <p>Henüz yönettiğin bir etkinlik yok. Yeni bir maceraya başla.</p>
+        <a href="{{ url_for('events.etkinlik_formu') }}" class="btn-hero-create">
+            ✨ Yeni Etkinlik Oluştur
+        </a>
+    </div>
+</div>
+{% endif %}
+
+{% if katildiklarim %}
+<div class="joined-events-container">
+    <h3 class="section-title" style="color:#27ae60; text-align: center;">🎟️ Katıldığım Etkinlikler</h3>
+    {% for k in katildiklarim %}
+    <div class="joined-event-card-styled">
+        <h2 class="active-event-title">{{ k[1] }}</h2>
+        <p class="event-organizer-note">👤 DÜZENLEYEN: {{ k[4] }}</p>
+        <div class="active-event-grid">
+            <div class="active-col-details">
+                <h4 class="col-title">Bilgiler</h4>
+                <div class="details detail-dark-bg">
+                    📅 {{ k[2] }} <br> 📍 {{ k[8] }} ➝ {{ k[9] }} <br> 📏 {{ k[5] }} km | ⭐ {{ k[6] }}/5 <br> 👥 Kontenjan: {{ k[7] }}/{{ k[3] }}
+                </div>
+            </div>
+            <div class="active-col-map">
+                <h4 class="col-title">Rota</h4>
+                <div id="map-{{ k[0] }}" class="active-map" data-map='{{ k[10] }}'></div>
+            </div>
+            <div class="active-col-actions">
+                <h4 class="col-title">Katılımcı Listesi</h4>
+                <ul id="joinedList-{{ k[0] }}" class="participant-preview-list">Yükleniyor...</ul>
+                <button onclick="openDetailModal('{{ k[0] }}', 'Davetci', '')" class="btn btn-white btn-full-width btn-invite">🤝 Davet Et</button>
+            </div>
+        </div>
+        <div class="active-event-footer-actions">
+            <div class="footer-action-wrapper">
+                {% if k[11] == False %}
+                    <div class="footer-qr-group">
+                        <input type="text" id="qr-input-{{ k[0] }}" class="footer-input" placeholder="QR Kod">
+                        <button onclick="submitQR({{ k[0] }})" class="btn btn-white footer-btn-small">Onayla</button>
+                    </div>
+                {% else %}
+                    <div class="footer-status-success">✅ Doğrulandı</div>
+                {% endif %}
+            </div>
+            <a href="{{ url_for('events.etkinlikten_ayril', event_id=k[0]) }}" class="btn btn-red btn-footer" onclick="return confirm('Ayrılmak istiyor musunuz?')">🚪 Ayrıl</a>
+        </div>
+    </div>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() { loadParticipantListGeneric({{ k[0] }}, 'joinedList-{{ k[0] }}', false); });
+    </script>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="explore-events-container">
+    <div class="explore-header-center">
+        <h3 class="section-title-center">🌍 Rota Keşfet</h3>
+        <form action="{{ url_for('main.index') }}" method="GET" class="explore-filter-form">
+            <div class="select-wrapper-pill">
+                <span class="search-icon">🔍</span>
+                <select name="city" onchange="this.form.submit()" class="city-select-pill">
+                    {% if sehirler_kesfet %}
+                        {% for s in sehirler_kesfet %} <option value="{{ s }}" {% if secilen_sehir == s %}selected{% endif %}>{{ s }}</option> {% endfor %}
+                    {% else %}
+                        <option value="">Aktif etkinlik yok</option>
+                    {% endif %}
+                </select>
+            </div>
+        </form>
+    </div>
+    <div class="event-grid">
+        {% for kes in kesfet %}
+        <div class="explore-card">
+            <div class="explore-card-map-wrapper">
+                <div id="map-{{ kes[0] }}" class="explore-map-header" data-map='{{ kes[10] }}'></div>
+                <span class="badge-difficulty level-{{ kes[6] }}">Zorluk: {{ kes[6] }}/5</span>
+            </div>
+            <div class="explore-card-body">
+                <h3 class="explore-title">{{ kes[3] }}</h3>
+                <div class="explore-meta"><div class="meta-item">👤 {{ kes[5] }}</div><div class="meta-item">📅 {{ kes[1] }}</div></div>
+                <div class="explore-route-info"><div class="route-line"><span class="dot-start">🟢</span> {{ kes[8] }}</div><div class="route-line"><span class="dot-end">🏁</span> {{ kes[9] }}</div></div>
+                <div class="explore-footer"><div class="footer-stat">📏 {{ kes[4] }} km</div><div class="footer-stat">👥 {{ kes[7] }}/{{ kes[2] }}</div></div>
+                <a href="{{ url_for('events.katil', event_id=kes[0]) }}" class="btn btn-explore-join">Etkinliğe Katıl</a>
+            </div>
+        </div>
+        {% else %}
+            <div style="grid-column: 1/-1; text-align:center; padding:40px; color:#888;">
+                <p>😔 Bu şehirde henüz aktif bir etkinlik yok.</p>
+                <a href="{{ url_for('events.etkinlik_formu') }}" class="btn btn-create" style="width:auto; display:inline-block; margin-top:10px;">İlk Sen Oluştur!</a>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% if gecmis %}
+<div class="past-events-container">
+    <h3 class="section-title" style="text-align:center; color:#555;">📜 Etkinlik Geçmişim</h3>
+    <div class="history-grid">
+        {% for g in gecmis %}
+        <div class="history-card {% if g[5] %}history-success{% else %}history-fail{% endif %}">
+            <div class="history-icon">{% if g[5] %}🏆{% else %}💢{% endif %}</div>
+            <div class="history-info">
+                <h4 class="history-title">{{ g[1] }}</h4>
+                <div class="history-meta"><span>📅 {{ g[2] }}</span><span>📏 {{ g[3] }} km</span><span class="history-tag">{{ g[4] }}</span></div>
+            </div>
+            <div class="history-status">{% if g[5] %} <span class="status-badge success">Tamamlandı</span> {% else %} <span class="status-badge fail">Katılım Yok</span> {% endif %}</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<div id="toast-container" class="toast-container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="toast toast-{{ category }}">
+                    <span class="toast-icon">{% if category == 'success' %}✅{% else %}⚠️{% endif %}</span>
+                    <span class="toast-message">{{ message }}</span>
+                    <button onclick="this.parentElement.remove()" class="toast-close">&times;</button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+</div>
+
+<div id="detailModal" class="modal">
+    <div class="modal-content animate-pop">
+        <span class="close-btn" onclick="closeModal()">&times;</span>
+        <div class="modal-header"><h2 id="modalTitle"></h2><p id="modalSubtitle" class="modal-subtitle"></p></div>
+        <div id="viewSection" style="display:none;">
+            <div id="ownerControls" class="owner-box" style="display:none;"><p><b>🔑 Giriş Anahtarı (QR):</b> <span id="modalQR" class="qr-text"></span></p></div>
+            <ul id="participantList" class="modal-list">Yükleniyor...</ul>
+        </div>
+        <div id="inviteSection" style="display:none; text-align: center;">
+            <div class="invite-icon-circle">🚀</div>
+            <p style="color:#666; margin-bottom: 20px;">Kimi çağırmak istersin?</p>
+            <div class="select-wrapper">
+                <select id="inviteSelect" class="modern-select">
+                    <option value="" disabled selected>Bir arkadaş seç...</option>
+                    {% for ark in arkadaslar %} <option value="{{ ark[0] }}">{{ ark[1] }}</option> {% endfor %}
+                </select>
+                <span class="select-arrow">▼</span>
+            </div>
+            <button onclick="inviteFriend()" class="btn btn-create btn-invite-action">Daveti Gönder 📩</button>
+        </div>
+    </div>
+</div>
+
+<div id="badgeInfoModal" class="modal">
+    <div class="modal-content" style="text-align:center;">
+        <span class="close-btn" onclick="document.getElementById('badgeInfoModal').style.display='none'">&times;</span>
+        <img id="modalBadgeImg" src="" width="120" style="margin-bottom:15px;">
+        <h2 id="modalBadgeName" style="color:#f1c40f; margin:0;"></h2>
+        <p id="modalBadgeDesc" style="color:#555; font-size:16px; margin-top:10px;"></p>
+    </div>
+</div>
+
+<script>
+// --- DİNAMİK TOAST MESAJI GÖSTERME FONKSİYONU ---
+function showToast(message, type) {
+        // type: 'success' (Yeşil) veya 'danger' (Kırmızı)
+        var container = document.getElementById('toast-container');
+        
+        // Yeni bir div oluştur
+        var toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.innerHTML = `
+            <span class="toast-icon">${type === 'success' ? '✅' : '⚠️'}</span>
+            <span class="toast-message">${message}</span>
+            <button onclick="this.parentElement.remove()" class="toast-close">&times;</button>
+        `;
+        
+        // Kutuya ekle
+        container.appendChild(toast);
+
+        // 4 saniye sonra otomatik sil
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(100%)';
+            setTimeout(() => toast.remove(), 500);
+        }, 3000);
+    }
+
+    // --- 1. HARİTALAR VE YÜKLEMELER ---
+    document.addEventListener("DOMContentLoaded", function() {
+        setTimeout(function() {
+            var toasts = document.querySelectorAll('.toast');
+            toasts.forEach(function(t) { t.style.opacity = '0'; t.style.transform = 'translateX(100%)'; setTimeout(() => t.remove(), 500); });
+        }, 4000);
+
+        function createEmojiIcon(emoji) { return L.divIcon({ className: 'custom-div-icon', html: `<div style='font-size: 20px; line-height: 1;'>${emoji}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] }); }
+
+        var mapElements = document.querySelectorAll('.mini-map, .active-map, .explore-map-header');
+        mapElements.forEach(function(el) {
+            var mapDataAttr = el.getAttribute('data-map');
+            if (mapDataAttr) {
+                try {
+                    var mapData = JSON.parse(mapDataAttr);
+                    if (mapData && mapData.length > 0) {
+                        var map = L.map(el.id, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, attributionControl: false }).setView([mapData[0].lat, mapData[0].lng], 13);
+                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+                        var polyline = L.polyline(mapData, {color: '#007bff', weight: 4}).addTo(map);
+                        map.fitBounds(polyline.getBounds());
+                        L.marker(mapData[0], {icon: createEmojiIcon('🟢')}).addTo(map);
+                        L.marker(mapData[mapData.length-1], {icon: createEmojiIcon('🏁')}).addTo(map);
+                    }
+                } catch(e) { console.error("Harita hatası:", e); }
+            }
+        });
+
+        var managedEventId = '{{ yonettigim[0] if yonettigim }}';
+        if (managedEventId && managedEventId !== 'None') { loadParticipantListGeneric(managedEventId, 'participantListPreview', true); }
+    });
+
+    // --- 2. GENEL FONKSİYONLAR ---
+    function loadParticipantListGeneric(eventId, elementId, allowKick) {
+        var listElement = document.getElementById(elementId);
+        if (!listElement) return;
+        fetch('/api/katilimcilar/' + eventId).then(r => r.json()).then(data => {
+            var listHtml = ""; 
+            var myUserId = parseInt("{{ session.get('user_id', 0) }}");
+            if(data.length === 0) { listElement.innerHTML = '<li style="text-align:center; opacity:0.7;">Henüz katılımcı yok</li>'; return; }
+            data.forEach(user => {
+                var checkMark = user.completed ? " <span class='badge-verified'>✅</span>" : "";
+                var ownerIcon = (user.id === myUserId) ? " <span style='color:#ffc107; font-size:12px;'>(Ben)</span>" : ""; 
+                listHtml += `<li class="preview-item"><span>${user.username}${ownerIcon} <small>(${user.points} P)</small>${checkMark}</span>`;
+                if (allowKick && user.id !== myUserId) { listHtml += ` <button onclick="kickUser(${eventId}, ${user.id})" class="btn btn-red btn-icon-xs">At</button>`; }
+                listHtml += `</li>`;
+            });
+            listElement.innerHTML = listHtml;
+        });
+    }
+
+    function showBadgeInfo(element) {
+        document.getElementById('badgeInfoModal').style.display = 'block';
+        document.getElementById('modalBadgeName').innerText = element.getAttribute('data-name');
+        document.getElementById('modalBadgeDesc').innerText = element.getAttribute('data-desc');
+        document.getElementById('modalBadgeImg').src = element.getAttribute('data-img');
+    }
+
+    var currentEventId = null;
+    function openDetailModal(eventId, rol, qrCode) {
+        currentEventId = eventId;
+        var modal = document.getElementById('detailModal');
+        modal.style.display = 'block';
+        var view = document.getElementById('viewSection');
+        var invite = document.getElementById('inviteSection');
+        var title = document.getElementById('modalTitle');
+        var sub = document.getElementById('modalSubtitle');
+
+        if(rol === 'Davetci') { view.style.display = 'none'; invite.style.display = 'block'; title.innerText = 'Arkadaşını Davet Et'; sub.innerText = 'Birlikte koşmak daha eğlenceli! 🏃‍♂️'; } 
+        else {
+            invite.style.display = 'none'; view.style.display = 'block'; title.innerText = 'Etkinlik Detayları'; sub.innerText = 'Katılımcı durumu.';
+            var ownerCtrl = document.getElementById('ownerControls');
+            if (qrCode && qrCode !== 'Gizli') { ownerCtrl.style.display = 'block'; document.getElementById('modalQR').innerText = qrCode; } else { ownerCtrl.style.display = 'none'; }
+            var isManager = (rol === 'Yönetici');
+            loadParticipantListGeneric(eventId, 'participantList', isManager);
+        }
+    }
+
+    function closeModal() { document.getElementById('detailModal').style.display = 'none'; }
+    window.onclick = function(event) { if (event.target.className === 'modal') { closeModal(); document.getElementById('badgeInfoModal').style.display='none'; } }
+
+    function submitQR(eventId) {
+        var codeInput = document.getElementById('qr-input-'+eventId);
+        var code = codeInput.value;
+        
+        if(!code) { 
+            showToast("Lütfen bir kod giriniz.", "danger");
+            return; 
+        }
+
+        fetch('/qr-kod-gir', {
+            method: 'POST', 
+            headers: {'Content-Type': 'application/json'}, 
+            body: JSON.stringify({event_id: eventId, code: code})
+        })
+        .then(r => r.json())
+        .then(d => { 
+            if(d.status === 'success') { 
+                // BAŞARILI: Yeşil bildirim göster
+                showToast(d.message, "success");
+                
+                // 3 saniye bekle sonra sayfayı yenile (Tik işareti görünsün diye)
+                setTimeout(() => { location.reload(); }, 3000);
+            } else { 
+                // HATA: Kırmızı bildirim göster
+                showToast(d.message, "danger");
+                codeInput.value = ""; // Yanlış kodu temizle
+                codeInput.focus();
+            } 
+        })
+        .catch(err => showToast("Bağlantı hatası!", "danger"));
+    }
+    function addFriend() { var uname = document.getElementById('friendSearch').value; fetch('/arkadas-ekle', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: 'username='+uname}).then(r=>r.json()).then(d=>{ alert(d.message); location.reload(); }); }
+    function respondFriend(id, action) { fetch('/istek-yanitla', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id, action: action})}).then(r=>r.json()).then(d=>{ location.reload(); }); }
+    function respondEventInvite(invId, action) { fetch('/davet-yanitla', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({invitation_id: invId, action: action})}).then(r=>r.json()).then(d=>{ if(d.status==='success') location.reload(); else alert(d.message); }); }
+    function inviteFriend() { var friendId = document.getElementById('inviteSelect').value; fetch('/davet-et', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({event_id: currentEventId, friend_id: friendId})}).then(r=>r.json()).then(d=>{ alert(d.message); closeModal(); }); }
+    function kickUser(eventId, userId) { if(!confirm("Emin misiniz?")) return; fetch('/katilimci-at', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({event_id: eventId, user_id: userId})}).then(r=>r.json()).then(d=>{ alert(d.message); if(d.message.includes("silindi")) location.reload(); }); }
+</script>
+</body>
+</html>
